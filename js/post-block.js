@@ -1,14 +1,8 @@
 // Negative detail: Post to feed (caption, prefilled with the subject), or, once posted,
 // "In the feed since …" with Edit caption and Remove from feed.
 
+import { el } from './dom.js';
 import { postNegative, setCaption, unpostNegative } from './feed.js';
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function button(className, text, onClick) {
   const node = el('button', className, text);

@@ -1,6 +1,7 @@
 // One post in the Feed: roll badge, place and type, the image at its own shape with the
 // film-edge band, like / share / save, caption (editable from the … menu), gear tags, link.
 
+import { el } from './dom.js';
 import { formatMonth } from './archive-data.js';
 import { setCaption, toggleLike, toggleSave, unpostNegative } from './feed.js';
 import { showPreview } from './previews.js';
@@ -11,13 +12,6 @@ const ICONS = {
   save: '<svg class="tab-icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
   more: '<svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
 };
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function iconButton(icon, label, pressed) {
   const button = el('button', 'icon-button post-action');
@@ -72,7 +66,7 @@ export async function postCard(db, initial, roll, names, onRemoved) {
     figure.append(el('span', 'post-image-placeholder text-sm text-muted', 'No image attached'));
   }
   const edge = el('span', 'negative-edge');
-  edge.append(el('span', '', (n.filmStock || roll?.filmStock || '').toUpperCase()), el('span', '', `▸ ${n.frameLabel || n.frame || ''}`));
+  edge.append(el('span', '', (n.filmStock || roll?.filmStock || '').toUpperCase()), el('span', '', `▸ ${n.edge || ''}`));
   figure.append(edge);
 
   // Actions
@@ -95,7 +89,7 @@ export async function postCard(db, initial, roll, names, onRemoved) {
   const caption = el('p', 'text-sm', n.caption || n.subject);
   const tags = el('div', 'tag-row');
   [names.camera, names.lens, n.filmStock || roll?.filmStock].filter(Boolean).forEach((t) => tags.append(el('span', 'tag', t)));
-  const link = el('a', 'text-xs text-mono text-muted', `${n.id} · ${n.rollId}${n.strip ? ` · strip ${n.strip}` : ''} · fr ${n.frameLabel || n.frame || '–'} →`);
+  const link = el('a', 'text-xs text-mono text-muted', `${n.id}${n.strip ? ` · strip ${n.strip}` : ''} · edge ${n.edge || '–'} →`);
   link.href = `#/negative/${encodeURIComponent(n.id)}`;
   text.append(caption, tags, link);
 

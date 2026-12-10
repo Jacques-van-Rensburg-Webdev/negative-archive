@@ -3,7 +3,7 @@
 
 export const DELETIONS_KEY = 'deleted-records';
 
-/** { rolls: { R003: deleted at }, negatives: { id: rollId }, shots: [id] }, tolerating an absent record. */
+/** { rolls: { '26-003': deleted at }, negatives: { id: rollId }, shots: [id] }, tolerating an absent record. */
 export const readDeletions = (entry) => ({
   rolls: { ...entry?.value?.rolls },
   negatives: { ...entry?.value?.negatives },

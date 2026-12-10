@@ -6,8 +6,9 @@ import {
 } from './backup.js';
 import { initMerge } from './data-merge.js';
 import { getDb, onChange } from './db.js';
-import { applyImport, planImport } from './import.js';
+import { applyCatalogue, planCatalogue } from './catalogue-import.js';
 import { renderImportPreview } from './import-preview.js';
+import { readWorkbook } from './xlsx.js';
 import { checkPictures, describeCheck } from './picture-check.js';
 import { isInstalled, storageState } from './pwa.js';
 import { APP_VERSION } from './version.js';
@@ -27,10 +28,10 @@ const TEMPLATE = `
   </section>
 
   <section class="span-4 stack-1">
-    <h2 class="section-label">Import spreadsheet</h2>
-    <p class="text-sm text-muted">Export the catalogue from Numbers as CSV, then choose the file. You'll see a preview and a report before anything is saved. Negatives already in the app are left as they are.</p>
-    <button class="button button-secondary button-block" type="button" data-choose-csv>Choose CSV file</button>
-    <input type="file" accept=".csv,text/csv" multiple hidden data-csv-input>
+    <h2 class="section-label">Import catalogue</h2>
+    <p class="text-sm text-muted">Choose the Photo Archive catalogue (.xlsx, with Rolls and Frames sheets). You'll see a preview and a report before anything is saved. Rolls and frames the app doesn't have are added; for the rest only empty fields are filled, so nothing set in the app changes.</p>
+    <button class="button button-secondary button-block" type="button" data-choose-catalogue>Choose catalogue (.xlsx)</button>
+    <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden data-catalogue-input>
     <p class="text-sm" role="status" data-status="import"></p>
     <div class="mt-1" data-preview></div>
   </section>
@@ -98,7 +99,7 @@ function renderPage() {
   root.innerHTML = TEMPLATE;
 
   const preview = root.querySelector('[data-preview]');
-  const csvInput = root.querySelector('[data-csv-input]');
+  const catalogueInput = root.querySelector('[data-catalogue-input]');
   const restoreInput = root.querySelector('[data-restore-input]');
   const say = (text, where = 'import') => { root.querySelector(`[data-status="${where}"]`).textContent = text; };
 
@@ -110,21 +111,25 @@ function renderPage() {
     });
   }).catch((error) => say(`Couldn't open the database: ${error.message}`));
 
-  root.querySelector('[data-choose-csv]').addEventListener('click', () => csvInput.click());
-  csvInput.addEventListener('change', async () => {
-    const files = [...csvInput.files];
-    csvInput.value = '';
-    if (!files.length) return;
-    const texts = await Promise.all(files.map(async (file) => ({ name: file.name, text: await file.text() })));
-    const plan = planImport(texts);
-    const source = files.map((file) => file.name).join(', ');
+  root.querySelector('[data-choose-catalogue]').addEventListener('click', () => catalogueInput.click());
+  catalogueInput.addEventListener('change', async () => {
+    const [file] = catalogueInput.files;
+    catalogueInput.value = '';
+    if (!file) return;
     say('');
+    let plan;
+    try {
+      plan = planCatalogue(await readWorkbook(file));
+    } catch (error) {
+      say(`Couldn't read that catalogue: ${error.message}`);
+      return;
+    }
     preview.replaceChildren(renderImportPreview(plan, async (button) => {
       button.disabled = true;
       try {
-        const { added, alreadyThere } = await applyImport(await getDb(), plan, source);
+        const { added, filled, rollsAdded } = await applyCatalogue(await getDb(), plan, file.name);
         preview.replaceChildren();
-        say(`Imported ${added} negatives.${alreadyThere ? ` ${alreadyThere} were already in the app and were left as they are.` : ''}`);
+        say(`Imported: ${rollsAdded} new roll${rollsAdded === 1 ? '' : 's'}, ${added} new frame${added === 1 ? '' : 's'}${filled ? `, empty fields filled on ${filled}` : ''}. Nothing already set in the app was changed.`);
       } catch (error) {
         button.disabled = false;
         say(`Import failed, nothing was saved: ${error.message}`);

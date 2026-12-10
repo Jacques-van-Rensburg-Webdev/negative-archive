@@ -1,11 +1,11 @@
-// Add tab (#/add, #/add?roll=R005) and edit (#/negative/ID/edit): one form for every column.
+// Add tab (#/add, #/add?roll=26-005) and edit (#/negative/ID/edit): one form for every column.
 // Add carries gear, date and location over from the roll; Save & next frame keeps them,
 // moves the frame (and the strip after 6 frames) on, and opens the next ID.
 
 import { getDb } from './db.js';
 import { removeImages, saveImage } from './files.js';
 import { wireFilmField } from './film-field.js';
-import { addNegative, idYear, previewNextId, seriesForRoll } from './ids.js';
+import { addNegative, formatFrameId, nextFrame } from './ids.js';
 import { NEW_OPTION, promptNewGear } from './gear.js';
 import { formHtml, readForm } from './negative-form-fields.js';
 import { buildLists, carryOver, loadForm, toFields, validate } from './negative-form-values.js';
@@ -24,14 +24,14 @@ function render(ctx) {
   const field = (name) => root.querySelector(`[data-field="${name}"]`);
   const say = (text) => { root.querySelector('[data-form-status]').textContent = text; };
 
-  const showId = async () => {
+  const showId = () => {
     const label = document.createElement('span');
     label.className = 'text-sm text-mono text-muted';
     if (mode === 'edit') {
       label.textContent = existing.id;
     } else {
-      const roll = data.rolls.find((r) => r.id === field('rollId').value);
-      label.textContent = roll ? await previewNextId(db, idYear(field('dateTaken').value), seriesForRoll(roll)) : '';
+      const rollId = field('rollId').value;
+      label.textContent = rollId ? formatFrameId(rollId, Number(field('frame')?.value) || nextFrame(data.negatives, rollId)) : '';
     }
     ctx.setActions([label]);
   };
@@ -73,7 +73,8 @@ function render(ctx) {
       if (mode === 'add' && roll) fill({ ...readForm(root), ...carryOver(roll, data.negatives), subject: readForm(root).subject });
       else showId();
     });
-    field('dateTaken').addEventListener('change', showId);
+    field('frame')?.addEventListener('input', showId);
+    if (mode === 'edit') field('rollId').disabled = true; // the roll and frame make the ID
     root.querySelectorAll('[data-attach]').forEach((button) => {
       const kind = button.dataset.attach;
       const fileInput = root.querySelector(`[data-file="${kind}"]`);
@@ -124,7 +125,7 @@ function render(ctx) {
       const fields = toFields(v, files);
       if (mode === 'edit') {
         id = existing.id;
-        await db.put('negatives', { ...existing, ...fields, updatedAt: new Date().toISOString() });
+        await db.put('negatives', { ...existing, ...fields, rollId: existing.rollId, frame: existing.frame, updatedAt: new Date().toISOString() });
       } else {
         id = await addNegative(db, newNegative(fields));
       }
@@ -150,7 +151,7 @@ function render(ctx) {
         dateTaken: v.dateTaken, location: v.location, category: v.category,
         digitized: v.digitized, scanSize: v.scanSize,
       };
-      fill(nextValues, `Saved ${id} (frame ${v.frameLabel || '–'}). Next: frame ${nextValues.frameLabel}.`);
+      fill(nextValues, `Saved ${id} (edge ${v.edge || '–'}). Next: ${formatFrameId(roll.id, nextValues.frame)}.`);
       window.scrollTo(0, 0);
       field('subject').focus();
     }

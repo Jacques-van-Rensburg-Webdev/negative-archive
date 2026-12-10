@@ -7,7 +7,8 @@ import { createFilmPicker } from './film-picker.js';
 import { allStocks, stockDetails } from './film-catalogue.js';
 import { FRAME_SIZES, exposureChoices } from './formats.js';
 import { NEW_OPTION, promptNewGear, saveGear } from './gear.js';
-import { loadRoll, nextRollId } from './shots.js';
+import { isRollId, nextRollId, rollCounter, rollYear } from './ids.js';
+import { loadRoll } from './shots.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const options = (pairs, selected) => pairs.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(selected) ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -32,7 +33,7 @@ function formHtml(data, v) {
           <label class="form-label" for="rl-exposures">Exposures</label>
           <div class="select"><select class="input" id="rl-exposures" data-field="exposures">${options(exposureChoices(v.format, v.frameSize).map((n) => [n, n]), v.exposures)}</select></div>
         </div>
-        <p class="span-4 text-xs text-muted">Next free number after ${esc(data.lastId || '—')}. Colour and slide rolls end in C and get colour IDs (2026-C…). The lab number is added later.</p>
+        <p class="span-4 text-xs text-muted">Next free number after ${esc(data.lastId || '—')}: YY-NNN, one sequence for B&W and colour, never reused. The lab number is added later.</p>
       </div>
     </section>
     <section class="span-4 stack-2">
@@ -105,12 +106,14 @@ function render() {
 
   getDb().then(async (db) => {
     const [rolls, cameras, lenses, films] = await Promise.all(['rolls', 'cameras', 'lenses', 'filmStocks'].map((s) => db.getAll(s)));
-    const data = { cameras, lenses, stocks: allStocks(films), lastId: rolls.filter((r) => !/C$/.test(r.id)).map((r) => r.id).sort().at(-1) };
+    const yy = rollYear();
+    const nextId = nextRollId(rolls, yy, await rollCounter(db, yy));
+    const data = { cameras, lenses, stocks: allStocks(films), lastId: rolls.map((r) => r.id).filter(isRollId).sort().at(-1) };
     const last = rolls.filter((r) => r.loadedAt).sort((a, b) => b.loadedAt.localeCompare(a.loadedAt))[0];
     const firstStock = data.stocks.find((s) => s.name === last?.filmStock) || data.stocks.find((s) => s.yours) || data.stocks[0];
     const isColour = (s) => s && s.process !== 'bw';
     let v = {
-      id: nextRollId(rolls, isColour(firstStock)), format: last?.format || '35mm', frameSize: last?.frameSize || '6x6', exposures: 36,
+      id: nextId, format: last?.format || '35mm', frameSize: last?.frameSize || '6x6', exposures: 36,
       filmStock: firstStock?.name || '', boxIso: firstStock?.iso || '', shotIso: firstStock?.iso || '', process: isColour(firstStock) ? 'colour' : 'bw',
       cameraId: last?.cameraId || cameras[0]?.id, defaultLensId: last?.defaultLensId || lenses[0]?.id, locationPerShot: true, pickerOpen: false,
     };
@@ -121,7 +124,7 @@ function render() {
       const value = (field) => root.querySelector(`[data-field="${field}"]`)?.value.trim();
       v = {
         ...v,
-        id: value('id').toUpperCase(), exposures: Number(value('exposures')), boxIso: value('boxIso'), shotIso: value('shotIso'),
+        id: value('id'), exposures: Number(value('exposures')), boxIso: value('boxIso'), shotIso: value('shotIso'),
         cameraId: value('cameraId'), defaultLensId: value('defaultLensId'),
         locationPerShot: root.querySelector('[data-field="locationPerShot"]').getAttribute('aria-checked') === 'true',
       };
@@ -140,9 +143,7 @@ function render() {
         },
         onPick: (stock) => {
           keep();
-          const wasColour = v.process === 'colour';
           v = { ...v, filmStock: stock.name, boxIso: stock.iso || '', shotIso: stock.iso || '', process: isColour(stock) ? 'colour' : 'bw', pickerOpen: false };
-          if (wasColour !== (v.process === 'colour')) v.id = nextRollId(rolls, v.process === 'colour');
           paint();
         },
       });
@@ -162,7 +163,6 @@ function render() {
         const name = group.dataset.choice;
         v[name] = event.target.dataset.value;
         if (name === 'format' || name === 'frameSize') v.exposures = exposureChoices(v.format, v.frameSize)[0];
-        if (name === 'process') v.id = nextRollId(rolls, v.process === 'colour');
         paint();
       }));
       root.querySelectorAll('select[data-kind]').forEach((select) => {
@@ -181,10 +181,8 @@ function render() {
     async function load() {
       keep();
       const say = (text) => { root.querySelector('[data-status]').textContent = text; };
-      if (!/^R\d{3,}C?$/.test(v.id)) { say('Roll number like R007 (or R002C for colour).'); return; }
+      if (!isRollId(v.id)) { say(`Roll number like ${nextId} (year and number).`); return; }
       if (!v.filmStock || !v.cameraId) { say('Choose a film stock and a camera.'); return; }
-      const colour = v.process === 'colour';
-      if (colour !== v.id.endsWith('C')) { say(colour ? 'Colour rolls end in C (e.g. R002C).' : 'B&W roll numbers don\'t end in C.'); return; }
       try {
         await saveGear(db, added);
         const roll = await loadRoll(db, {

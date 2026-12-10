@@ -39,8 +39,8 @@ export function contactSheetHtml(page, entry, names, urls, options) {
       <div class="strip-frames">
         ${negatives.map((n) => `
           <div class="strip-frame">
-            <span class="strip-image">${urls.get(n.id) ? `<img src="${urls.get(n.id)}" alt="">` : esc(n.id.slice(5))}</span>
-            <span class="strip-caption"><span>▸${esc(n.frameLabel || n.frame || '')}</span><span class="p-bold">${esc(frameMarks(n))}</span></span>
+            <span class="strip-image">${urls.get(n.id) ? `<img src="${urls.get(n.id)}" alt="">` : esc(n.id.slice(7))}</span>
+            <span class="strip-caption"><span>▸${esc(n.edge || '')}</span><span class="p-bold">${esc(frameMarks(n))}</span></span>
             <span class="strip-id">${esc(n.id)}</span>
           </div>`).join('')}
       </div>
@@ -69,7 +69,7 @@ export function frameIndexHtml(page, entry, names, options) {
   const { start } = page;
   const rows = page.rows.map((n) => `
     <tr>
-      <td class="p-mono p-nowrap">${esc(n.frameLabel || n.frame || '')}</td>
+      <td class="p-mono p-nowrap">${esc(n.edge || '')}</td>
       <td class="p-nowrap">${esc(n.strip || '')}</td>
       <td class="p-mono p-nowrap">${esc(n.id)}</td>
       <td>${esc(n.subject)}</td>
@@ -93,7 +93,7 @@ export function frameIndexHtml(page, entry, names, options) {
     </header>
     <table class="p-table is-compact${include.files ? ' has-files' : ''}">
       <thead><tr>
-        <th>Fr</th><th>Strip</th><th>ID</th><th>Subject</th><th>Focus / exp.</th><th>Action</th><th class="p-nowrap">Social / print</th>
+        <th>Edge</th><th>Strip</th><th>ID</th><th>Subject</th><th>Focus / exp.</th><th>Action</th><th class="p-nowrap">Social / print</th>
         ${include.notes ? '<th>Notes</th>' : ''}${include.files ? '<th>File</th>' : ''}
       </tr></thead>
       <tbody>${rows}</tbody>

@@ -2,10 +2,9 @@
 // draft negatives in the archive.
 
 import { getDb } from './db.js';
-import { idYear, previewNextId, seriesForRoll, formatId, parseId } from './ids.js';
 import { showPreview } from './previews.js';
 import { shotsForRoll } from './shots.js';
-import { applySync, planSync } from './sync.js';
+import { applySync, draftIds, planSync } from './sync.js';
 
 const MAPPING = [
   ['Roll, film', 'Roll, film stock (pushed / pulled ISO in notes)'],
@@ -20,22 +19,6 @@ const MAPPING = [
 ];
 
 const esc = (value) => String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-// IDs new entries will get, in order, without taking them yet
-async function upcomingIds(db, roll, rows) {
-  const ids = [];
-  const next = new Map();
-  for (const row of rows) {
-    if (row.negativeId) { ids.push(row.negativeId); continue; }
-    const year = idYear(row.fields.dateTaken);
-    const series = seriesForRoll(roll);
-    const key = `${year}${series}`;
-    if (!next.has(key)) next.set(key, parseId(await previewNextId(db, year, series)).number);
-    ids.push(formatId(year, next.get(key), series));
-    next.set(key, next.get(key) + 1);
-  }
-  return ids;
-}
 
 function render({ query }) {
   const root = document.createElement('div');
@@ -55,7 +38,7 @@ function render({ query }) {
       const shots = await shotsForRoll(db, roll.id);
       const negatives = await db.byIndex('negatives', 'rollId', roll.id);
       const rows = planSync(shots, roll, negatives, state);
-      const ids = await upcomingIds(db, roll, rows);
+      const ids = draftIds(roll, rows, negatives);
       const updating = rows.filter((r) => r.negativeId).length;
       const photos = shots.filter((s) => s.refPhotoBlobId).length;
       const synced = shots.length && updating === shots.length ? 'all in the archive' : updating ? `${updating} already in the archive` : 'not synced yet';

@@ -3,8 +3,7 @@
 
 import { sortFrames } from './archive-data.js';
 import { frameLayout } from './formats.js';
-import { rollOrder } from './import-checks.js';
-import { parseFrame } from './import-map.js';
+import { nextFrame } from './ids.js';
 
 const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 
@@ -39,13 +38,14 @@ export function carryOver(roll, negatives) {
     location: last?.location,
     category: last?.category,
     strip: last ? strip + (fullStrip ? 1 : 0) : 1,
-    frameLabel: last ? nextFrameLabel(last.frameLabel ?? last.frame) : '1',
+    frame: nextFrame(negatives, roll.id),
+    edge: last ? nextFrameLabel(last.edge) : '1',
   };
 }
 
 export function buildLists(data, extra) {
   const withCurrent = (pairs, value) => (value && !pairs.some(([v]) => v === value) ? [...pairs, [value, value]] : pairs);
-  const rolls = [...data.rolls].sort((a, b) => rollOrder(a.id, b.id)).map((r) => [r.id, `${r.id} · ${r.filmStock || (r.labNumber ? `lab ${r.labNumber}` : 'new roll')}`]);
+  const rolls = [...data.rolls].sort((a, b) => a.id.localeCompare(b.id)).map((r) => [r.id, `${r.id} · ${r.filmStock || (r.labNumber ? `lab ${r.labNumber}` : 'new roll')}`]);
   return {
     rolls,
     cameras: withCurrent([...data.cameras, ...extra.cameras].map((c) => [c.id, c.name]), extra.values.cameraId),
@@ -59,7 +59,8 @@ export function toFields(v, files) {
   return {
     rollId: v.rollId,
     strip: v.strip ? Number(v.strip) : undefined,
-    ...parseFrame(v.frameLabel),
+    ...(v.frame ? { frame: Number(v.frame) } : {}),
+    edge: v.edge || undefined,
     dateTaken: v.dateTaken,
     category: v.category,
     subject: v.subject,
@@ -83,6 +84,7 @@ export function toFields(v, files) {
     print: v.print || 'No',
     printed: v.printed,
     storageLocation: v.storageLocation,
+    printLocation: v.printLocation,
     status: 'catalogued', // saving a draft from Shoot in the form catalogues it
     ...files,
   };
@@ -93,5 +95,6 @@ export function validate(v) {
   if (!v.subject) return ['subject', 'Add a subject or description.'];
   if (v.dateTaken && !DATE_PATTERN.test(v.dateTaken)) return ['dateTaken', 'Write the date as 2026-08 or 2026-08-15.'];
   if (v.strip && !/^\d+$/.test(v.strip)) return ['strip', 'Strip is a number.'];
+  if (v.frame && !/^[1-9]\d{0,2}$/.test(v.frame)) return ['frame', 'Frame is its position in the scan: 1, 2, 3 …'];
   return null;
 }

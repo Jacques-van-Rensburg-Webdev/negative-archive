@@ -1,6 +1,7 @@
 // #/search: keyword as you type, filter chips with live counts, results newest first.
 // State lives in the URL (?q=…&process=colour&film=…&open=film), so Back returns to the same results.
 
+import { el } from './dom.js';
 import { formatMonth, loadArchive, watch } from './archive-data.js';
 import { getDb } from './db.js';
 import { previewId } from './files.js';
@@ -13,13 +14,6 @@ import {
 const FACET_NAMES = { process: 'Type', film: 'Film', date: 'Date', camera: 'Camera', lens: 'Lens', lighting: 'Lighting' };
 const PANEL_TITLES = { process: 'Black & white or colour', film: 'Film stock', date: 'Date taken', camera: 'Camera', lens: 'Lens', lighting: 'Lighting' };
 const SEARCH_ICON = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function button(className, text) {
   const node = el('button', className, text);
@@ -46,7 +40,7 @@ function resultRow(entry) {
   text.append(
     el('span', 'list-row-title text-bold', n.subject || 'No subject'),
     el('span', 'text-sm text-muted list-row-note', meta),
-    el('span', 'text-xs text-muted text-mono', `${n.id} · ${n.rollId} · fr ${n.frameLabel || n.frame || '–'}`),
+    el('span', 'text-xs text-muted text-mono', `${n.id} · edge ${n.edge || '–'}`),
   );
   row.append(thumb, text);
   return row;

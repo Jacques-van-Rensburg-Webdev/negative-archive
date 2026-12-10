@@ -23,7 +23,7 @@ export function buildEntries({ negatives, rolls, cameras, lenses, shots = [] }) 
     const lens = lenses.get(n.lensId) || '';
     const lighting = shot?.lighting ? { added: true, items: shot.lighting.items || [] } : { added: false, items: [] };
     const text = normalise([
-      n.subject, n.category, n.location, n.notes, n.id, n.rollId, roll?.labNumber, n.scanFile, n.editedFile,
+      n.subject, n.category, n.location, n.notes, n.id, n.rollId, roll?.labNumber, roll?.oldName, n.edge && `edge ${n.edge}`, n.scanFile, n.editedFile, n.printLocation,
       film, camera, lens, n.aperture, n.shutter, shot?.note, lighting.items.join(' '), shot?.lighting?.setup,
     ].filter(Boolean).join(' '));
     const month = /^\d{4}-\d{2}/.test(n.dateTaken || '') ? n.dateTaken.slice(0, 7) : '';

@@ -1,5 +1,5 @@
 // Builds one film strip (up to 6 frames) from frame data.
-// frames: [{ frame: '6', id: '2026-0078', status: 'to-edit' | 'edited' | null, flags: ['U'], image?: stored preview ID }]
+// frames: [{ frame: edge '6', id: '26-007-14', status: 'to-edit' | 'edited' | null, flags: ['U'], image?: stored preview ID }]
 // options.selected: id of the frame to outline. options.href(frame): link for each frame.
 // options.interactive = false: frames are plain pictures (for a strip inside a link, e.g. a roll card).
 // options.layout = { perStrip, aspect }: frames per strip and frame shape (from formats.js; 35mm by default).
@@ -10,7 +10,7 @@ const STATUS_TEXT = { 'to-edit': 'to edit', edited: 'edited' };
 const FLAG_TEXT = { U: 'underexposed', O: 'overexposed', S: 'soft' };
 
 function frameLabel({ frame, id, status, flags = [], draft }) {
-  const parts = [`Frame ${frame}`, id];
+  const parts = [id, `edge ${frame}`];
   if (draft) parts.push('draft');
   if (status) parts.push(STATUS_TEXT[status]);
   flags.forEach((flag) => parts.push(FLAG_TEXT[flag]));

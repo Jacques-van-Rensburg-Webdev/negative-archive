@@ -2,19 +2,13 @@
 // and the Mix new form. Bottles are read through the session; writes go to the database.
 
 import { KINDS, bottleStatus, findProduct, products, todayText } from './chemicals.js';
+import { el } from './dom.js';
 import { mixBottle, retireBottle } from './chemicals-store.js';
 import { getDb } from './db.js';
 
 const KIND_LABEL = Object.fromEntries(KINDS);
 const PROCESS_LABEL = { c41: 'C-41', e6: 'E-6', ecn2: 'ECN-2' };
 const SURE_MS = 4000;
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function button(className, text, onClick) {
   const node = el('button', className, text);

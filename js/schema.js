@@ -4,8 +4,9 @@
 
 /**
  * @typedef {object} Roll
- * @property {string} id                 'R003', unique, user-facing ('R001C' = colour)
- * @property {'bw' | 'colour'} process   decides the negative ID series (slide film counts as colour)
+ * @property {string} id                 'YY-NNN' (26-007), one sequence for B&W and colour, never reused
+ * @property {'bw' | 'colour'} process   slide film counts as colour
+ * @property {string} [oldName]          the ID before 10 Dec 2026, with the lab ref: 'R001BW(4235)'
  * @property {'35mm' | '120'} [format]   35mm when not set
  * @property {'6x4.5' | '6x6' | '6x7' | '6x9'} [frameSize]  120 only
  * @property {string} [labNumber]        '5331', '167870jaqu_008613'
@@ -16,18 +17,18 @@
  * @property {string} [cameraId]
  * @property {string} [defaultLensId]
  * @property {string} [loadedAt]         ISO datetime (from Shoot)
- * @property {'shooting' | 'at_lab' | 'developed' | 'archived'} status
- * @property {string} [storageLocation]
+ * @property {'in_camera' | 'to_develop' | 'to_scan' | 'to_catalogue' | 'to_file' | 'archived'} status
+ * @property {string} [storageLocation]  Negative location: 'Binder 1, page 4'
  * @property {string} [notes]
  */
 
 /**
  * @typedef {object} Negative
- * @property {string} id                 'YYYY-NNNN' (B&W) or 'YYYY-CNNNN' (colour), unique, never reused
+ * @property {string} id                 'YY-NNN-FF' (26-007-14): roll + position in the lab scan
  * @property {string} rollId
  * @property {number} [strip]
- * @property {number} [frame]            first frame number, used for sorting
- * @property {string} [frameLabel]       as written on the film: '6', '3-4', '6A'
+ * @property {number} frame              FF, the position in the lab scan (01 = first scan file)
+ * @property {string} [edge]             Edge #: printed on the film rebate, '6', '3-4', '6A'
  * @property {string} [dateTaken]        'YYYY-MM', 'YYYY-MM-DD' or ISO datetime
  * @property {string} [category]
  * @property {string} subject
@@ -54,7 +55,9 @@
  * @property {Tri} social
  * @property {Tri} print
  * @property {boolean} printed
- * @property {string} [storageLocation]  overrides the roll's if set
+ * @property {string} [storageLocation]  overrides the roll's Negative location if set
+ * @property {string} [printLocation]    where the print lives (pencil '26-007-14 · P1' on the back)
+ * @property {string} [competition]      competitions entered, as in the catalogue
  * @property {boolean} posted
  * @property {string} [postedAt]
  * @property {string} [caption]
@@ -100,7 +103,10 @@ export const TRI = ['No', 'Maybe', 'Yes'];
 export const FOCUS = ['Clear', 'Soft', 'Out of focus'];
 export const EXPOSURE = ['Under', 'Good', 'Over'];
 export const ACTIONS = ['None', 'Edit'];
-export const ROLL_STATUS = ['shooting', 'at_lab', 'developed', 'archived'];
+/** The roll pipeline, in order: [status, label]. */
+export const ROLL_STAGES = [['in_camera', 'In camera'], ['to_develop', 'To develop'], ['to_scan', 'To scan'], ['to_catalogue', 'To catalogue'], ['to_file', 'To file'], ['archived', 'Archived']];
+export const ROLL_STATUS = ROLL_STAGES.map(([status]) => status);
+export const stageLabel = (status) => ROLL_STAGES.find(([s]) => s === status)?.[1] || status;
 export const LIGHT = ['Bright sun', 'Overcast', 'Shade', 'Golden hour', 'Indoor', 'Night'];
 export const FILTERS = ['None', 'Yellow', 'Orange', 'Red', 'Green', 'ND', 'Polariser'];
 export const LIGHTING_ROLES = ['Key', 'Fill', 'Rim / back', 'Bounce', 'Background'];
@@ -131,5 +137,5 @@ export function newNegative(fields) {
 
 /** A roll with every required field set to its default. */
 export function newRoll(fields) {
-  return { filmStock: '', exposures: 36, status: 'developed', process: 'bw', format: '35mm', ...fields };
+  return { filmStock: '', exposures: 36, status: 'to_catalogue', process: 'bw', format: '35mm', ...fields };
 }

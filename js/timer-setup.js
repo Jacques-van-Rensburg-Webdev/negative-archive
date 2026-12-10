@@ -6,16 +6,10 @@ import { BW_FILMS, developerOptions } from './timer-calc.js';
 import { BATHS } from './timer-data.js';
 import { COLOUR_FILMS } from './timer-data-kits.js';
 import { AGITATIONS, PUSH_LABELS, availablePush, currentColourFilm, currentKit, kitsFor } from './timer-steps.js';
+import { el, segmented } from './dom.js';
 
 const PROCESSES = [['bw', 'B&W'], ['c41', 'C-41'], ['e6', 'E-6'], ['ecn2', 'ECN-2']];
 const BOTTLE = 'bottle:';
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function selectField(labelText, options, value, onChange, disabled = false) {
   const field = el('label', 'form-field');
@@ -38,18 +32,7 @@ const plainOptions = (names) => names.map((name) => ({ value: name, text: name }
 const bathOptions = (group) => plainOptions(BATHS[group].map((b) => b.label));
 
 function processTabs(current, change) {
-  const group = el('div', 'segmented');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'Process');
-  PROCESSES.forEach(([key, label]) => {
-    const button = el('button', 'segment', label);
-    button.type = 'button';
-    button.dataset.process = key;
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(key === current));
-    button.tabIndex = key === current ? 0 : -1;
-    group.append(button);
-  });
+  const group = segmented('Process', PROCESSES, current, 'process');
   group.addEventListener('change', (event) => change({ process: event.target.dataset.process }));
   return group;
 }

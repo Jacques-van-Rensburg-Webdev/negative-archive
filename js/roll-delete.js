@@ -2,7 +2,7 @@
 // transaction. Only the app's own copies are removed; files on the computer aren't touched.
 
 import { noteDeleted } from './deletions.js';
-import { reserveId } from './ids.js';
+import { reserveRollId } from './ids.js';
 import { withThumbs } from './image-kinds.js';
 
 const negativeImages = (n) => [n.scanBlobId, n.thumbBlobId, n.editBlobId, n.editThumbBlobId, n.refThumbBlobId];
@@ -15,10 +15,8 @@ export function deleteRoll(db, rollId) {
     const negatives = await t.byIndex('negatives', 'rollId', rollId);
     const shots = await t.byIndex('shots', 'rollId', rollId);
 
-    for (const n of negatives) {
-      await reserveId(t, n.id); // a deleted ID is never reused
-      await t.remove('negatives', n.id);
-    }
+    await reserveRollId(t, rollId); // a deleted roll number is never reused
+    for (const n of negatives) await t.remove('negatives', n.id);
     for (const s of shots) await t.remove('shots', s.id);
     await t.remove('rolls', rollId);
     await noteDeleted(t, { roll: rollId, negatives, shots: shots.map((s) => s.id) }); // so a merge doesn't bring it back

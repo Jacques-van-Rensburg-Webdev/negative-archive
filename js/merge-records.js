@@ -1,6 +1,6 @@
 // Merge rules for one record found on both devices. Pure functions, used by js/merge.js.
 
-import { currentFileName } from './file-names.js';
+import { ROLL_STATUS as STATUS_ORDER } from './schema.js';
 
 const NOT_CONTENT = new Set(['id', 'createdAt', 'updatedAt', 'mergedFrom']);
 const content = (record) => JSON.stringify(Object.keys(record)
@@ -9,11 +9,12 @@ const content = (record) => JSON.stringify(Object.keys(record)
   .map((key) => [key, record[key]]));
 export const sameContent = (a, b) => content(a) === content(b);
 
-export const withCurrentNames = (n) => ({ ...n, scanFile: currentFileName(n.rollId, n.scanFile), editedFile: currentFileName(n.rollId, n.editedFile) });
-
-/** The same negative, not two that happen to share an ID. Copies from a restore share createdAt. */
-export const isSameNegative = (a, b) => a.createdAt === b.createdAt
-  || (a.rollId === b.rollId && String(a.frame ?? '') === String(b.frame ?? ''));
+/**
+ * Two records with one frame ID are the same frame, unless each device added its own photo there while
+ * apart: then their edge # or scan file disagree. Copies (restore, migration) share createdAt.
+ */
+const differ = (a, b, field) => Boolean(a[field] && b[field] && a[field] !== b[field]);
+export const isSameNegative = (a, b) => a.createdAt === b.createdAt || !(differ(a, b, 'edge') || differ(a, b, 'scanFile'));
 
 const NEGATIVE_FILES = [['scanBlobId', 'thumbBlobId'], ['editBlobId', 'editThumbBlobId'], ['refThumbBlobId']];
 const NEGATIVE_NAMES = ['scanFile', 'editedFile'];
@@ -58,8 +59,7 @@ export function pickShot(local, incoming) {
   return sameContent(merged, local) ? { record: local, outcome: 'kept' } : { record: merged, outcome: 'updated' };
 }
 
-const STATUS_ORDER = ['shooting', 'at_lab', 'developed', 'archived'];
-const USER_FIELDS = ['labNumber', 'storageLocation', 'filmStock', 'notes', 'cameraId', 'defaultLensId', 'exposures', 'boxIso', 'shotIso', 'format', 'frameSize'];
+const USER_FIELDS = ['labNumber', 'storageLocation', 'oldName', 'filmStock', 'notes', 'cameraId', 'defaultLensId', 'exposures', 'boxIso', 'shotIso', 'format', 'frameSize'];
 const isBlank = (value) => value === undefined || value === null || value === '';
 
 /** Keeps this device's details, fills blanks, takes the furthest status. { roll, changed, differs } */

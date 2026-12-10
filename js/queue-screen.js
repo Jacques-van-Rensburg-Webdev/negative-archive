@@ -1,6 +1,7 @@
 // Queue tab: Edit / Print / Post lists, grouped by roll. ✓ ticks an item off, with Undo.
 // The chosen list is kept in the URL (#/queue?list=print).
 
+import { el, segmented } from './dom.js';
 import { loadArchive, watch } from './archive-data.js';
 import { getDb } from './db.js';
 import { previewId } from './files.js';
@@ -11,28 +12,7 @@ import { replaceQuery } from './router.js';
 const UNDO_MS = 6000;
 const CHECK_ICON = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function switcher(list, counts) {
-  const group = el('div', 'segmented');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'List');
-  Object.entries(LISTS).forEach(([key, { label }]) => {
-    const button = el('button', 'segment', `${label} · ${counts[key]}`);
-    button.type = 'button';
-    button.dataset.list = key;
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(key === list));
-    button.tabIndex = key === list ? 0 : -1;
-    group.append(button);
-  });
-  return group;
-}
+const switcher = (list, counts) => segmented('List', Object.entries(LISTS).map(([key, { label }]) => [key, `${label} · ${counts[key]}`]), list, 'list');
 
 // Row: thumbnail + text link (columns 1–3), ✓ button (column 4)
 function row(n, list, onDone) {
@@ -42,7 +22,7 @@ function row(n, list, onDone) {
   const thumb = el('span', 'span-1 thumbnail');
   showPreview(thumb, previewId(n));
   const text = el('span', 'span-2 stack-0-5');
-  text.append(el('span', 'text-xs text-muted text-mono', `${n.id} · fr ${n.frameLabel || n.frame || '–'}`), el('span', 'text-sm text-bold list-row-title', n.subject || 'No subject'));
+  text.append(el('span', 'text-xs text-muted text-mono', `${n.id} · edge ${n.edge || '–'}`), el('span', 'text-sm text-bold list-row-title', n.subject || 'No subject'));
   if (n.notes) text.append(el('span', 'text-sm text-edge list-row-note', n.notes));
   link.append(thumb, text);
   const done = el('button', 'span-1 round-button');

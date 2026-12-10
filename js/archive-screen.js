@@ -5,28 +5,17 @@ import {
   countNegatives, groupByRoll, loadArchive, monthRange, places, sortFrames, sortRollsNewestFirst, toFrame, watch,
 } from './archive-data.js';
 import { backupAgeText, backupOverdue, backupStatus } from './backup.js';
+import { el, segmented, statTile } from './dom.js';
 import { getDb } from './db.js';
 import { renderFilmStrip } from './film-strip.js';
 import { frameLayout, formatText } from './formats.js';
 import { replaceQuery } from './router.js';
+import { stageLabel } from './schema.js';
 
 const SEARCH_ICON = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
 const SEARCH_FACETS = [['film', 'Film'], ['date', 'Date'], ['camera', 'Camera'], ['lens', 'Lens']];
 const PROCESS_TABS = [['all', 'All'], ['bw', 'B&W'], ['colour', 'Colour']];
 const GEAR_ICON = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>';
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function statTile(value, label, attention = false) {
-  const tile = el('div', 'span-1 stat-tile');
-  tile.append(el('span', `stat-tile-value${attention ? ' is-attention' : ''}`, String(value)), el('span', 'stat-tile-label', label));
-  return tile;
-}
 
 // Search entry: a link styled as the search field, and chips that open Search with a filter panel open
 function searchBlock(process) {
@@ -49,7 +38,7 @@ function searchBlock(process) {
 // A roll with no negatives yet, by where it is: in the camera, at the lab, or back
 function notLoggedCard(roll, shotCount) {
   const shots = `${shotCount} shot${shotCount === 1 ? '' : 's'} logged`;
-  const title = { shooting: `In the camera · ${shots}`, at_lab: `At the lab · ${shots}` }[roll.status] || 'Back from the lab · not logged';
+  const title = ['in_camera', 'to_develop', 'to_scan'].includes(roll.status) ? `${stageLabel(roll.status)} · ${shots}` : `${stageLabel(roll.status)} · not logged`;
   const action = 'Open →';
   const card = el('a', 'roll-card is-empty');
   card.href = `#/roll/${encodeURIComponent(roll.id)}`;
@@ -70,7 +59,7 @@ function rollCard(roll, negatives) {
 
   const head = el('span', 'roll-card-head');
   const text = el('span', 'roll-card-text');
-  const meta = [formatText(roll), monthRange(negatives), places(negatives).join(', '), roll.labNumber && `lab no. ${roll.labNumber}`].filter(Boolean).join(' · ');
+  const meta = [stageLabel(roll.status), formatText(roll), monthRange(negatives), places(negatives).join(', ')].filter(Boolean).join(' · ');
   text.append(el('span', 'text-bold', roll.filmStock || 'Unknown film'), el('span', 'text-xs text-muted', meta));
   head.append(el('span', 'roll-card-id', roll.id), text, el('span', 'text-xs text-muted', `${counts.frames} fr`));
 
@@ -89,21 +78,7 @@ function rollCard(roll, negatives) {
   return card;
 }
 
-function processTabs(current) {
-  const group = el('div', 'segmented span-4 desktop-half');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'Film type');
-  PROCESS_TABS.forEach(([key, label]) => {
-    const button = el('button', 'segment', label);
-    button.type = 'button';
-    button.dataset.process = key;
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(key === current));
-    button.tabIndex = key === current ? 0 : -1;
-    group.append(button);
-  });
-  return group;
-}
+const processTabs = (current) => segmented('Film type', PROCESS_TABS, current, 'process', 'segmented span-4 desktop-half');
 
 async function fill(root, db, state) {
   state.run += 1;

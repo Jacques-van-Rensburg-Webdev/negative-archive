@@ -1,17 +1,11 @@
 // Data screen: Merge from backup. Choose a file, see what would change, choose how to handle
 // full-size scans, then merge.
 
+import { el, segmented } from './dom.js';
 import { readBackupFile, validateBackup } from './backup.js';
 import { applyMerge, previewMerge } from './merge.js';
 
 const FORMAT_DATE = { dateStyle: 'medium', timeStyle: 'short' };
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function row(key, value) {
   const line = el('div', 'field-row');
@@ -21,9 +15,9 @@ function row(key, value) {
 
 function summaryRows(s) {
   const rows = [['New negatives', s.added], ['Updated', s.updated], ['Kept as they are here', s.kept], ['Already the same', s.same]];
-  if (s.clashes) rows.push(['Same ID, different negative', s.clashes]);
   rows.push(['New rolls', s.rollsAdded]);
   if (s.rollsDiffer) rows.push(['Rolls with different details', s.rollsDiffer]);
+  if (s.clashes) rows.push(['Same frame ID, different photo (moved to the next free frame)', s.clashes]);
   if (s.removed) rows.push(['Removed, deleted on the other device', s.removed]);
   s.removedRolls.forEach((r) => rows.push([`${r.id} will be removed`, `${r.items} item${r.items === 1 ? '' : 's'}`]));
   return rows;
@@ -32,18 +26,7 @@ function summaryRows(s) {
 function fullSizeChoice(summary, formatSize) {
   const wrap = el('div', 'stack-1');
   wrap.append(el('span', 'form-label', `Full-size scans (${summary.fullImages})`));
-  const group = el('div', 'segmented');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'Full-size scans');
-  [['copy', `Copy · ${formatSize(summary.fullSize)}`, true], ['previews', 'Previews only', false]].forEach(([key, label, on]) => {
-    const button = el('button', 'segment', label);
-    button.type = 'button';
-    button.dataset.value = key;
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(on));
-    button.tabIndex = on ? 0 : -1;
-    group.append(button);
-  });
+  const group = segmented('Full-size scans', [['copy', `Copy · ${formatSize(summary.fullSize)}`], ['previews', 'Previews only']], 'copy');
   wrap.append(group);
   return wrap;
 }

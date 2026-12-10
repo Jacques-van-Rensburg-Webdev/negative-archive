@@ -1,16 +1,16 @@
-// #/dev/components: every base component on one page, with sample data from roll R003.
+// #/dev/components: every base component on one page, with sample data from roll 26-003.
 // A pushed screen (no tab bar). Used to check components against the designs and the grid.
 
 import { renderFilmStrip } from './film-strip.js';
 
-// R003, strip 2 (frames 4–9), from design/screens/Roll.dc.html
+// 26-003, strip 2 (frames 4–9), from design/screens/Roll.dc.html
 const STRIP = [
-  { frame: '4', id: '2026-0076', status: null, flags: [] },
-  { frame: '5', id: '2026-0077', status: 'to-edit', flags: [] },
-  { frame: '6', id: '2026-0078', status: 'edited', flags: [] },
-  { frame: '7', id: '2026-0079', status: null, flags: [] },
-  { frame: '8', id: '2026-0080', status: 'to-edit', flags: [] },
-  { frame: '9', id: '2026-0081', status: null, flags: ['S'] },
+  { frame: '4', id: '26-003-06', status: null, flags: [] },
+  { frame: '5', id: '26-003-07', status: 'to-edit', flags: [] },
+  { frame: '6', id: '26-003-08', status: 'edited', flags: [] },
+  { frame: '7', id: '26-003-09', status: null, flags: [] },
+  { frame: '8', id: '26-003-10', status: 'to-edit', flags: [] },
+  { frame: '9', id: '26-003-11', status: null, flags: ['S'] },
 ];
 
 const APERTURES = ['f/2', 'f/2.8', 'f/4', 'f/5.6', 'f/8', 'f/11', 'f/16'];
@@ -34,7 +34,7 @@ const TEMPLATE = `
       </div>
       <div class="span-2 form-field">
         <label class="form-label" for="dev-id">Negative ID</label>
-        <input class="input input-mono" id="dev-id" type="text" value="2026-0078">
+        <input class="input input-mono" id="dev-id" type="text" value="26-003-08">
       </div>
       <div class="span-2 form-field">
         <label class="form-label" for="dev-focus">Focus</label>
@@ -99,8 +99,8 @@ const TEMPLATE = `
   <section class="span-4 stack-1">
     <h2 class="section-label">Thumbnails</h2>
     <div class="grid grid-inner">
-      <div class="span-1 thumbnail" role="img" aria-label="2026-0078, not scanned"></div>
-      <div class="span-1 thumbnail" role="img" aria-label="2026-0079, not scanned"></div>
+      <div class="span-1 thumbnail" role="img" aria-label="26-003-08, not scanned"></div>
+      <div class="span-1 thumbnail" role="img" aria-label="26-003-09, not scanned"></div>
     </div>
   </section>
 
@@ -123,8 +123,8 @@ function renderPage() {
 
   // Frames link back to this page until the Negative screen exists (M2).
   const strip = renderFilmStrip(STRIP, {
-    selected: '2026-0078',
-    label: 'R003, strip 2',
+    selected: '26-003-08',
+    label: '26-003, strip 2',
     href: () => '#/dev/components',
   });
   grid.querySelector('[data-film-strip]').append(strip);

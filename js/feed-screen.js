@@ -1,6 +1,7 @@
 // Feed tab: the roll row, then posted pictures newest first, ten at a time
 // (more load as you scroll near the end). Personal and local: likes and saves stay on this phone.
 
+import { el } from './dom.js';
 import { groupByRoll, loadArchive } from './archive-data.js';
 import { getDb } from './db.js';
 import { feedPosts, rollRow } from './feed.js';
@@ -8,13 +9,6 @@ import { postCard } from './post-card.js';
 
 const PAGE = 10;
 const SEARCH_ICON = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function rollStrip(items) {
   const row = el('nav', 'full-bleed flush-top story-row');

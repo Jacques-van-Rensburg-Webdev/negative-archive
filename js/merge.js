@@ -4,14 +4,14 @@
 import { backupBlobs, copyImages } from './backup.js';
 import { STORES } from './db.js';
 import { DELETIONS_KEY, readDeletions } from './deletions.js';
-import { idYear, nextNegativeId, parseId } from './ids.js';
 import { FULL_FIELDS, THUMB_FIELDS, fullSizeIds, imageIds, withThumbs } from './image-kinds.js';
-import { isSameNegative, mergeRoll, pickNegative, pickShot, withCurrentNames } from './merge-records.js';
+import { formatFrameId, nextFrame, parseFrameId } from './ids.js';
+import { isSameNegative, mergeRoll, pickNegative, pickShot } from './merge-records.js';
 
 const GEAR = [['cameras', 'id'], ['lenses', 'id'], ['filmStocks', 'name'], ['lightingItems', 'id']];
-const isCounter = (entry) => entry.key.startsWith('id-counter-');
-const origin = (id, createdAt) => `${id}|${createdAt}`;
+const isCounter = (entry) => entry.key.startsWith('roll-counter-');
 const metaEntry = (meta, key) => meta.find((m) => m.key === key);
+const origin = (id, createdAt) => `${id}|${createdAt}`;
 
 function combineDeletions(a, b) {
   const rolls = { ...a.rolls };
@@ -29,21 +29,22 @@ export function planMerge(local, incoming, imageSizes) {
     const at = deleted.rolls[n.rollId];
     if (at && (n.createdAt || '') > at) delete deleted.rolls[n.rollId];
   });
-  const negativeIsDeleted = (n) => deleted.negatives[n.id] === n.rollId && Boolean(deleted.rolls[n.rollId]);
+  const negativeIsDeleted = (n) => Boolean(deleted.rolls[n.rollId]); // created later, the note was cleared above
   const shotIsDeleted = (s) => deleted.shots.includes(s.id);
   const summary = { added: 0, updated: 0, kept: 0, same: 0, clashes: 0, rollsAdded: 0, rollsDiffer: 0, removed: 0 };
 
-  // Negatives. A clash renumbered on the other device is renumbered here too, so both end up alike.
+  // Negatives. Two devices can each add a frame under the same ID while apart: the incoming one then
+  // moves to the next free frame on its roll, and the device it came from follows that move on its next merge.
   const negatives = new Map(local.negatives.filter((n) => !negativeIsDeleted(n)).map((n) => [n.id, n]));
   const removedNegatives = local.negatives.filter(negativeIsDeleted);
   const negativeRemoves = removedNegatives.map((n) => n.id);
   const negativePuts = new Map();
   const renames = new Map();
-  const arriving = incoming.negatives.map(withCurrentNames).filter((n) => !negativeIsDeleted(n));
+  const arriving = incoming.negatives.filter((n) => !negativeIsDeleted(n));
   arriving.filter((n) => n.mergedFrom).forEach((n) => {
     const here = negatives.get(n.mergedFrom.id);
     if (!here || here.mergedFrom || here.createdAt !== n.mergedFrom.createdAt || negatives.has(n.id)) return;
-    const renamed = { ...here, id: n.id, mergedFrom: n.mergedFrom };
+    const renamed = { ...here, id: n.id, frame: parseFrameId(n.id)?.frame ?? here.frame, mergedFrom: n.mergedFrom };
     negatives.delete(here.id);
     negatives.set(n.id, renamed);
     negativeRemoves.push(here.id);
@@ -173,16 +174,17 @@ export async function applyMerge(db, backup, { copyFull = true, onProgress } = {
     for (const entry of plan.counters) await t.put('meta', entry);
     for (const n of plan.negativePuts) await t.put('negatives', n);
 
-    // Two different negatives with one ID: the incoming one takes the next free ID.
+    // A different frame under a taken ID: the incoming one moves to the next free frame on its roll
     const newIds = new Map();
     for (const n of plan.clashes) {
-      const id = await nextNegativeId(t, idYear(n.dateTaken), parseId(n.id)?.series || '');
+      const frame = nextFrame(await t.byIndex('negatives', 'rollId', n.rollId), n.rollId);
+      const id = formatFrameId(n.rollId, frame);
       newIds.set(n.mergedFrom.id, id);
-      await t.put('negatives', { ...n, id });
+      await t.put('negatives', { ...n, id, frame });
     }
     for (const s of plan.shotPuts) {
-      const renumbered = plan.incomingShotIds.has(s.id) && newIds.has(s.syncedNegativeId);
-      await t.put('shots', renumbered ? { ...s, syncedNegativeId: newIds.get(s.syncedNegativeId) } : s);
+      const moved = plan.incomingShotIds.has(s.id) && newIds.has(s.syncedNegativeId);
+      await t.put('shots', moved ? { ...s, syncedNegativeId: newIds.get(s.syncedNegativeId) } : s);
     }
     for (const r of plan.rollPuts) await t.put('rolls', r);
     for (const [store, item] of plan.gearPuts) await t.put(store, item);

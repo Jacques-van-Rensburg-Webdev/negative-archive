@@ -4,7 +4,6 @@
 
 import { groupStrips, isEdited, sortFrames } from './archive-data.js';
 import { frameLayout } from './formats.js';
-import { rollOrder } from './import-checks.js';
 
 export const ROWS_PER_PAGE = 20;
 
@@ -53,7 +52,7 @@ export function selectRolls({ rolls, negatives }, options) {
   const keep = FRAME_FILTERS[options.frames];
   return rolls
     .filter((r) => (options.scope === 'roll' ? r.id === options.rollId : options.process === 'all' || (r.process || 'bw') === options.process))
-    .sort((a, b) => rollOrder(a.id, b.id))
+    .sort((a, b) => a.id.localeCompare(b.id))
     .map((roll) => ({ roll, negatives: sortFrames(negatives.filter((n) => n.rollId === roll.id && n.status !== 'draft' && keep(n))) }))
     .filter((r) => r.negatives.length);
 }
@@ -101,7 +100,7 @@ export function spillLastRow(pages, index) {
   pages.forEach((p, i) => { p.number = i + 1; });
 }
 
-/** Short label for a page tile: 'Cover', 'R003 · sheet', 'R003 · index 1/2'. */
+/** Short label for a page tile: 'Cover', '26-003 · sheet', '26-003 · index 1/2'. */
 export function pageLabel(page) {
   if (page.kind === 'cover') return 'Cover';
   const part = page.parts > 1 ? ` ${page.part}/${page.parts}` : '';

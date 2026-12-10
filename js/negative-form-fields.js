@@ -73,8 +73,9 @@ export function formHtml(v, lists, mode) {
   return `
     ${section('Roll &amp; position', `
       ${select('rollId', 'Roll', lists.rolls, v.rollId)}
+      ${mode === 'add' ? input('frame', 'Frame (position in the scan)', v.frame, { mode: 'numeric', span: 'span-2', placeholder: 'e.g. 14' }) : ''}
       ${input('strip', 'Strip #', v.strip, { mode: 'numeric', span: 'span-2' })}
-      ${input('frameLabel', 'Frame #', v.frameLabel, { mode: 'numeric', span: 'span-2', placeholder: 'e.g. 6 or 3-4' })}`)}
+      ${input('edge', 'Edge # (on the film)', v.edge, { span: 'span-2', placeholder: 'e.g. 6 or 3-4' })}`)}
     ${section('Picture', `
       ${chips('category', 'Category', categories.map((c) => [c, c]), v.category)}
       ${input('subject', 'Subject / description', v.subject)}
@@ -105,13 +106,15 @@ export function formHtml(v, lists, mode) {
     ${section('Next steps', `
       ${segmented('action', 'Action', [['None', 'None'], ['Edit', 'Edit']], v.action)}
       ${switchRow('actionComplete', 'Edit done', v.actionComplete)}
-      ${input('editedFile', 'Edited file', v.editedFile, { mono: true, placeholder: 'e.g. R1-00466-0004EDT01.jpg' })}
+      ${input('editedFile', 'Edited file', v.editedFile, { mono: true, placeholder: 'e.g. 26-007-14_e1.jpg' })}
       ${attach('edit', v.editBlobId ? 'Replace edit' : 'Attach edit', 'span-4')}
       ${chips('rating', 'Rating', [['', '–'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], v.rating ? String(v.rating) : '', true)}
       ${segmented('social', 'Social', TRI.map((t) => [t, t]), v.social)}
       ${segmented('print', 'Print', TRI.map((t) => [t, t]), v.print)}
       ${switchRow('printed', 'Printed', v.printed)}`)}
-    ${section('Storage', input('storageLocation', 'Storage location', v.storageLocation, { placeholder: 'e.g. Box 2 / binder A / page 4' }))}
+    ${section('Filing', `
+      ${input('storageLocation', 'Negative location (if not with its roll)', v.storageLocation, { placeholder: 'e.g. Binder 1, page 4' })}
+      ${input('printLocation', 'Print location', v.printLocation, { placeholder: 'e.g. Print box A' })}`)}
     <section class="span-4 stack-1 mb-6">
       <p class="text-sm text-edge" role="status" data-form-status></p>
       <button class="button button-secondary button-block" type="button" data-save>Save</button>

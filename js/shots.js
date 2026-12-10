@@ -2,6 +2,7 @@
 
 import { clearRollNote, noteDeleted } from './deletions.js';
 import { removeImages } from './files.js';
+import { reserveRollId } from './ids.js';
 import { newRoll } from './schema.js';
 
 export const LIGHT = ['Bright sun', 'Overcast', 'Shade', 'Golden hour', 'Indoor', 'Night'];
@@ -20,39 +21,48 @@ export function apertureStops(maxAperture) {
   return [widest, ...STOPS.filter((s) => s > widest + 0.01)].map((s) => `f/${s}`);
 }
 
-/** Next free roll number: 'R007' for B&W, 'R002C' for colour. */
-export function nextRollId(rolls, colour = false) {
-  const numbers = rolls
-    .map((r) => /^R(\d+)(C?)$/.exec(r.id))
-    .filter((m) => m && Boolean(m[2]) === colour)
-    .map((m) => Number(m[1]));
-  return `R${String(Math.max(0, ...numbers) + 1).padStart(3, '0')}${colour ? 'C' : ''}`;
-}
-
 /** Guess from a film name whether it is colour (C-41); used as the default on Load a roll. */
 export const looksColour = (film) => /\b(gold|portra|ektar|ultramax|colorplus|superia|fujicolor|pro image|cinestill|lomo ?color|vision3)\b/i.test(film || '');
 
-export const rollsInCamera = (rolls) => rolls.filter((r) => r.status === 'shooting').sort((a, b) => (b.loadedAt || '').localeCompare(a.loadedAt || ''));
+export const rollsInCamera = (rolls) => rolls.filter((r) => r.status === 'in_camera').sort((a, b) => (b.loadedAt || '').localeCompare(a.loadedAt || ''));
 
 /** Loads a new roll into a camera. Rejects a used roll ID, or a camera that already holds a roll. */
 export function loadRoll(db, fields) {
   return db.transaction(['rolls', 'meta'], 'readwrite', async (t) => {
     if (await t.get('rolls', fields.id)) throw new Error(`${fields.id} is already in the archive. Choose another roll number.`);
-    const busy = (await t.getAll('rolls')).find((r) => r.status === 'shooting' && r.cameraId === fields.cameraId);
+    const busy = (await t.getAll('rolls')).find((r) => r.status === 'in_camera' && r.cameraId === fields.cameraId);
     if (busy) throw new Error(`${busy.id} is still in this camera. Unload it on the Shoot tab first.`);
-    const roll = newRoll({ ...fields, status: 'shooting', loadedAt: new Date().toISOString() });
+    const roll = newRoll({ ...fields, status: 'in_camera', loadedAt: new Date().toISOString() });
     await t.put('rolls', roll);
+    await reserveRollId(t, roll.id); // the number is never handed out again
     await clearRollNote(t, roll.id);
     return roll;
   });
 }
 
-export const unloadRoll = (db, roll) => db.put('rolls', { ...roll, status: 'at_lab', unloadedAt: new Date().toISOString() });
+export const unloadRoll = (db, roll) => db.put('rolls', { ...roll, status: 'to_develop', unloadedAt: new Date().toISOString() });
 
-/** Setting the lab number marks a roll that's out of the camera as developed. */
+/** Setting the lab number on a roll waiting to be developed moves it on to To scan. */
 export function setLabNumber(db, roll, labNumber) {
-  const status = labNumber && roll.status !== 'archived' ? 'developed' : roll.status;
+  const status = labNumber && ['in_camera', 'to_develop'].includes(roll.status) ? 'to_scan' : roll.status;
   return db.put('rolls', { ...roll, labNumber, status });
+}
+
+/** Setting the Negative location on a roll waiting to be filed moves it on to Archived. */
+export function setNegativeLocation(db, roll, storageLocation) {
+  const status = storageLocation && roll.status === 'to_file' ? 'archived' : roll.status;
+  return db.put('rolls', { ...roll, storageLocation, status });
+}
+
+/** Moves a roll to a pipeline stage. Rejects In camera when its camera already holds another roll. */
+export function setStage(db, roll, status) {
+  return db.transaction(['rolls'], 'readwrite', async (t) => {
+    if (status === 'in_camera' && roll.cameraId) {
+      const busy = (await t.getAll('rolls')).find((r) => r.id !== roll.id && r.status === 'in_camera' && r.cameraId === roll.cameraId);
+      if (busy) throw new Error(`${busy.id} is in that camera. Unload it on the Shoot tab first.`);
+    }
+    await t.put('rolls', { ...(await t.get('rolls', roll.id)), status });
+  });
 }
 
 export async function shotsForRoll(db, rollId) {

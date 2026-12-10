@@ -1,9 +1,10 @@
-// #/roll/R003: roll details, counts, and its frames as a contact sheet, a list,
+// #/roll/26-003: roll details, counts, and its frames as a contact sheet, a list,
 // or the contact sheet inverted ("Negative"). The view is kept in the URL (?view=list).
 
 import {
   countNegatives, groupStrips, loadArchive, monthRange, places, sortFrames, toFrame, watch,
 } from './archive-data.js';
+import { el, segmented, statTile } from './dom.js';
 import { getDb } from './db.js';
 import { renderFilmStrip } from './film-strip.js';
 import { previewId } from './files.js';
@@ -12,23 +13,13 @@ import { showPreview } from './previews.js';
 import { deleteRollBlock } from './roll-delete.js';
 import { replaceQuery } from './router.js';
 import { frameLayout, formatText } from './formats.js';
-import { setLabNumber } from './shots.js';
+import { rollFolder } from './ids.js';
+import { stageLabel } from './schema.js';
+import { pipeline, renamedTo } from './roll-pipeline.js';
+import { setLabNumber, setNegativeLocation } from './shots.js';
 import { unsyncedShots } from './sync.js';
 
 const VIEWS = [['sheet', 'Contact sheet'], ['list', 'List'], ['negative', 'Negative']];
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function statTile(value, label, attention = false) {
-  const tile = el('div', 'span-1 stat-tile');
-  tile.append(el('span', `stat-tile-value${attention ? ' is-attention' : ''}`, String(value)), el('span', 'stat-tile-label', label));
-  return tile;
-}
 
 function contactSheet(negatives, inverted, layout) {
   const sheet = el('div', `stack-2${inverted ? ' is-inverted' : ''}`);
@@ -53,7 +44,7 @@ function listView(negatives) {
     showPreview(thumb, previewId(n));
     const text = el('span', 'span-3 stack-0-5');
     text.append(
-      el('span', 'text-xs text-muted text-mono', `${n.id} · fr ${n.frameLabel || n.frame || '–'}${n.status === 'draft' ? ' · draft' : ''}`),
+      el('span', 'text-xs text-muted text-mono', `${n.id} · edge ${n.edge || '–'}${n.status === 'draft' ? ' · draft' : ''}`),
       el('span', 'list-row-title', n.subject || 'No subject'),
     );
     if (n.notes) text.append(el('span', 'text-sm text-edge list-row-note', n.notes));
@@ -72,32 +63,21 @@ function legend() {
 // A roll with no negatives yet: where to carry on (Sync has its own button)
 function nextStepLink(roll) {
   const id = encodeURIComponent(roll.id);
-  if (roll.status === 'at_lab') return [];
-  const link = el('a', 'span-4 desktop-half button button-secondary button-block', roll.status === 'shooting' ? 'Go to Shoot' : 'Log negatives');
-  link.href = roll.status === 'shooting' ? `#/shoot?roll=${id}` : `#/add?roll=${id}`;
+  if (['to_develop', 'to_scan'].includes(roll.status)) return [];
+  const inCamera = roll.status === 'in_camera';
+  const link = el('a', 'span-4 desktop-half button button-secondary button-block', inCamera ? 'Go to Shoot' : 'Log negatives');
+  link.href = inCamera ? `#/shoot?roll=${id}` : `#/add?roll=${id}`;
   return [link];
 }
 
-function segmented(current) {
-  const group = el('div', 'segmented');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'View');
-  VIEWS.forEach(([key, label]) => {
-    const button = el('button', 'segment', label);
-    button.type = 'button';
-    button.dataset.view = key;
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(key === current));
-    button.tabIndex = key === current ? 0 : -1;
-    group.append(button);
-  });
-  return group;
-}
+const viewSwitch = (current) => segmented('View', VIEWS, current, 'view');
 
 async function fill(root, db, rollId, state) {
   const { rolls, negatives: all, cameras, lenses } = await loadArchive(db);
   const roll = rolls.find((r) => r.id === rollId);
   if (!roll) {
+    const moved = renamedTo(rolls, rollId);
+    if (moved) { window.location.replace(`#/roll/${encodeURIComponent(moved.id)}`); return; }
     root.replaceChildren(el('p', 'span-4 empty-state', `Roll ${rollId} isn't in the archive.`));
     return;
   }
@@ -110,7 +90,7 @@ async function fill(root, db, rollId, state) {
   const details = el('section', 'span-4 stack-0-5');
   details.append(
     el('p', 'text-lg text-bold', [roll.filmStock, places(sorted).join(', ')].filter(Boolean).join(' · ') || 'Unknown film'),
-    el('p', 'text-sm text-muted', [formatText(roll), monthRange(negatives), cameras.get(roll.cameraId), lenses.get(roll.defaultLensId), roll.labNumber && `lab no. ${roll.labNumber}`].filter(Boolean).join(' · ')),
+    el('p', 'text-sm text-muted', [stageLabel(roll.status), formatText(roll), monthRange(negatives), cameras.get(roll.cameraId), lenses.get(roll.defaultLensId), roll.labNumber && `lab no. ${roll.labNumber}`].filter(Boolean).join(' · ')),
   );
   if (ids.length) details.append(el('p', 'text-xs text-muted text-mono', `${ids[0]} → ${ids.at(-1)}`));
 
@@ -118,15 +98,22 @@ async function fill(root, db, rollId, state) {
   storage.append(inlineSetRow({
     label: 'Lab no.',
     value: roll.labNumber,
-    placeholder: roll.status === 'shooting' ? 'In the camera' : 'Not back from the lab yet',
+    placeholder: roll.status === 'in_camera' ? 'In the camera' : 'Not back from the lab yet',
     mono: true,
     onSave: (value) => setLabNumber(db, roll, value),
   }), inlineSetRow({
-    label: 'Storage',
+    label: 'Negative location',
     value: roll.storageLocation,
-    placeholder: 'Box / binder / sleeve page',
-    onSave: (value) => db.put('rolls', { ...roll, storageLocation: value }),
+    placeholder: 'Binder 1, page 4',
+    onSave: (value) => setNegativeLocation(db, roll, value),
   }));
+  const fixed = (key, value) => {
+    const line = el('div', 'field-row');
+    line.append(el('span', 'field-key', key), el('span', 'field-value field-value-mono', value));
+    return line;
+  };
+  if (roll.oldName) storage.append(fixed('Old name', roll.oldName));
+  storage.append(fixed('Folder', rollFolder(roll.id)));
 
   const tiles = [
     statTile(counts.frames, 'frames'),
@@ -137,7 +124,7 @@ async function fill(root, db, rollId, state) {
   tiles[0].classList.add('start-1'); // desktop: a new row, under the half-width block
 
   const switcher = el('div', 'span-4 desktop-half');
-  switcher.append(segmented(state.view));
+  switcher.append(viewSwitch(state.view));
   const body = el('div', 'span-4');
   const showView = () => {
     body.replaceChildren(
@@ -162,7 +149,7 @@ async function fill(root, db, rollId, state) {
   // Content, columns 1–4, last block: Remove roll and delete data
   const remove = deleteRollBlock(db, roll, negatives.length, shots.length);
 
-  root.replaceChildren(details, ...(negatives.length ? [] : nextStepLink(roll)), storage, ...(pending.length ? [sync] : []), ...tiles, switcher, body, foot, remove);
+  root.replaceChildren(details, ...(negatives.length ? [] : nextStepLink(roll)), pipeline(db, roll), storage, ...(pending.length ? [sync] : []), ...tiles, switcher, body, foot, remove);
 }
 
 function render({ params, query }) {

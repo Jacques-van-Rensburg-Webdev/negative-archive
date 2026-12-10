@@ -1,13 +1,7 @@
 // Darkroom timer: the process sheet. One row per step, with an editable time.
 
+import { el } from './dom.js';
 import { formatTime, parseTime } from './timer-calc.js';
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 /** Builds the sheet. Returns { root, rebuild, refresh }. */
 export function createSheet(session) {

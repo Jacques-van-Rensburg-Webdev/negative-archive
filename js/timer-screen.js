@@ -1,5 +1,6 @@
 // #/timer: the Darkroom Dev Timer. Dial and controls, setup, process sheet and sources.
 
+import { el } from './dom.js';
 import { formatTime } from './timer-calc.js';
 import { SOURCES } from './timer-data.js';
 import { createDial } from './timer-dial.js';
@@ -9,13 +10,6 @@ import { renderSetup } from './timer-setup.js';
 import { createSheet } from './timer-sheet.js';
 
 const PREFS = [['sound', 'Sound'], ['auto', 'Auto-advance'], ['safelight', 'Safelight']];
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function button(className, text, onClick) {
   const node = el('button', `span-2 button ${className}`, text);

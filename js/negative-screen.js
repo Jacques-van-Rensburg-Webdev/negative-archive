@@ -1,4 +1,4 @@
-// #/negative/2026-0078: one negative. Image with a Negative / Scan / Edit switch,
+// #/negative/26-007-14: one frame. Image with a Negative / Scan / Edit switch,
 // status, where it's filed, all details, and Edit details. Previous / next run across the roll.
 
 import { groupStrips, loadArchive, sortFrames, toFrame, watch } from './archive-data.js';
@@ -9,6 +9,7 @@ import { attachControls, noPreview } from './negative-attach.js';
 import { detailSections, el, heading, shotSection, statusPills } from './negative-sections.js';
 import { postBlock } from './post-block.js';
 import { frameLayout } from './formats.js';
+import { segmented } from './dom.js';
 import { showPreview } from './previews.js';
 import { lightingText } from './shots.js';
 
@@ -50,26 +51,12 @@ function imageArea(db, n, version, state, report) {
     area.append(...fallback());
   }
   const edge = el('span', 'negative-edge');
-  edge.append(el('span', '', (n.filmStock || '').toUpperCase()), el('span', '', `▸ ${n.frameLabel || n.frame || ''}`));
+  edge.append(el('span', '', (n.filmStock || '').toUpperCase()), el('span', '', `▸ ${n.edge || ''}`));
   area.append(edge);
   return area;
 }
 
-function versionSwitch(current) {
-  const group = el('div', 'segmented');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', 'Image version');
-  VERSIONS.forEach(([key, label]) => {
-    const button = el('button', 'segment', label);
-    button.type = 'button';
-    button.dataset.version = key;
-    button.setAttribute('role', 'radio');
-    button.setAttribute('aria-checked', String(key === current));
-    button.tabIndex = key === current ? 0 : -1;
-    group.append(button);
-  });
-  return group;
-}
+const versionSwitch = (current) => segmented('Image version', VERSIONS, current, 'version');
 
 function whereFiled(db, n, roll, rollNegatives) {
   const layout = frameLayout(roll);
@@ -85,15 +72,23 @@ function whereFiled(db, n, roll, rollNegatives) {
   rollRow.append(el('span', 'field-key', 'Roll'), el('span', 'field-value field-value-mono', `${n.rollId} →`));
   const stripRow = el('div', 'field-row');
   stripRow.append(el('span', 'field-key', 'Strip'), el('span', 'field-value', index >= 0 ? `${strips[index].strip} of ${strips.length}` : '—'));
-  const frameRow = el('div', 'field-row');
-  frameRow.append(el('span', 'field-key', 'Frame'), el('span', 'field-value field-value-mono', n.frameLabel || String(n.frame ?? '—')));
+  const row = (key, value) => {
+    const line = el('div', 'field-row');
+    line.append(el('span', 'field-key', key), el('span', 'field-value field-value-mono', value));
+    return line;
+  };
+  const save = (fields) => db.put('negatives', { ...n, ...fields, updatedAt: new Date().toISOString() });
   const storage = inlineSetRow({
-    label: 'Storage',
+    label: 'Negative location',
     value: n.storageLocation,
-    placeholder: roll?.storageLocation ? `From roll: ${roll.storageLocation}` : 'Box / binder / sleeve page',
-    onSave: (value) => db.put('negatives', { ...n, storageLocation: value, updatedAt: new Date().toISOString() }),
+    placeholder: roll?.storageLocation ? `With its roll: ${roll.storageLocation}` : 'Binder 1, page 4',
+    onSave: (value) => save({ storageLocation: value }),
   });
-  group.append(stripBlock, rollRow, stripRow, frameRow, storage);
+  group.append(stripBlock, rollRow, stripRow, row('Frame', String(n.frame ?? '—').padStart(2, '0')), row('Edge #', n.edge || '—'), storage);
+  // A print gets "26-007-14 · P1" in pencil on the back; record where it lives
+  if (n.printed || n.print !== 'No') {
+    group.append(inlineSetRow({ label: 'Print location', value: n.printLocation, placeholder: `Pencil "${n.id} · P1" on the back`, onSave: (value) => save({ printLocation: value }) }));
+  }
   const block = el('section', 'span-4 stack-1');
   block.append(el('h3', 'section-label', "Where it's filed"), group);
   return block;

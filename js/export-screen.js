@@ -1,9 +1,8 @@
-// #/export (whole archive) and #/export?roll=R003 (one roll): choose what goes into the PDF,
+// #/export (whole archive) and #/export?roll=26-003 (one roll): choose what goes into the PDF,
 // see the page count, then Create PDF opens print.html with the same options.
 
 import { loadArchive } from './archive-data.js';
 import { getDb } from './db.js';
-import { rollOrder } from './import-checks.js';
 import { optionsFromQuery, optionsToQuery, pageLabel, planPdf } from './pdf-plan.js';
 import { replaceQuery } from './router.js';
 
@@ -79,7 +78,7 @@ function render({ query }) {
     const data = await loadArchive(db);
     const counts = new Map();
     data.negatives.filter((n) => n.status !== 'draft').forEach((n) => counts.set(n.rollId, (counts.get(n.rollId) || 0) + 1));
-    const rolls = data.rolls.filter((r) => counts.has(r.id)).sort((a, b) => rollOrder(a.id, b.id)).map((r) => ({ id: r.id, count: counts.get(r.id) }));
+    const rolls = data.rolls.filter((r) => counts.has(r.id)).sort((a, b) => a.id.localeCompare(b.id)).map((r) => ({ id: r.id, count: counts.get(r.id) }));
     if (options.scope === 'roll' && !options.rollId) options.rollId = rolls[0]?.id;
 
     const paint = () => {

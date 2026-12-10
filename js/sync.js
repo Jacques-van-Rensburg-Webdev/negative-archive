@@ -2,7 +2,7 @@
 // planSync is pure; applySync writes everything in one transaction. Re-syncing updates the
 // negatives made before (shot.syncedNegativeId) and only touches the fields that come from the shot.
 
-import { idYear, nextNegativeId, seriesForRoll } from './ids.js';
+import { formatFrameId, nextFrame, parseFrameId } from './ids.js';
 import { frameLayout } from './formats.js';
 import { newNegative } from './schema.js';
 
@@ -33,8 +33,7 @@ export function mergeNotes(existing, lines) {
 export function shotFields(shot, roll, position) {
   return {
     rollId: roll.id,
-    frame: position.frame,
-    frameLabel: String(position.frame),
+    edge: String(position.frame), // where the shot sits on the film; the frame ID follows the scan order
     strip: position.strip,
     dateTaken: (shot.takenAt || '').slice(0, 10) || undefined,
     location: shot.placeName || undefined,
@@ -69,23 +68,39 @@ export function planSync(shots, roll, negatives, { first = 1, overrides = {} } =
   });
 }
 
+/**
+ * The IDs new drafts get, in row order: roll + shot number (a lab scans in shooting order), or the next
+ * free frame when that one is taken. existing: the roll's negatives. Rows already synced keep theirs.
+ */
+export function draftIds(roll, rows, existing) {
+  const taken = new Set(existing.map((n) => n.id));
+  const all = [...existing];
+  return rows.map((row) => {
+    if (row.negativeId) return row.negativeId;
+    let id = formatFrameId(roll.id, row.shot.shotNumber);
+    if (taken.has(id)) id = formatFrameId(roll.id, nextFrame(all, roll.id));
+    taken.add(id);
+    all.push({ id, rollId: roll.id });
+    return id;
+  });
+}
+
 /** Writes the plan. Resolves with { created: [ids], updated: [ids] }. */
 export function applySync(db, roll, rows, first) {
-  return db.transaction(['negatives', 'meta', 'shots', 'rolls'], 'readwrite', async (t) => {
+  return db.transaction(['negatives', 'shots', 'rolls'], 'readwrite', async (t) => {
     const created = [];
     const updated = [];
     const now = new Date().toISOString();
-    for (const row of rows) {
+    const ids = draftIds(roll, rows, await t.byIndex('negatives', 'rollId', roll.id));
+    for (const [i, row] of rows.entries()) {
       const existing = row.negativeId ? await t.get('negatives', row.negativeId) : undefined;
-      let id;
+      const id = ids[i];
       if (existing) {
-        id = existing.id;
         await t.put('negatives', { ...existing, ...row.fields, notes: row.notes, updatedAt: now });
         updated.push(id);
       } else {
-        id = await nextNegativeId(t, idYear(row.fields.dateTaken), seriesForRoll(roll));
         // Placeholder subject, set once; rename it in the edit form (that also makes it catalogued)
-        await t.add('negatives', newNegative({ ...row.fields, id, notes: row.notes, subject: `Shot ${row.shot.shotNumber}`, status: 'draft' }));
+        await t.add('negatives', newNegative({ ...row.fields, id, frame: parseFrameId(id).frame, notes: row.notes, subject: `Shot ${row.shot.shotNumber}`, status: 'draft' }));
         created.push(id);
       }
       await t.put('shots', { ...row.shot, syncedNegativeId: id, syncedAt: now });

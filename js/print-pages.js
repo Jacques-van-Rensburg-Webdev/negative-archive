@@ -28,7 +28,8 @@ function coverHtml(plan, names) {
   const films = new Map();
   all.forEach((n) => { const f = n.filmStock || 'Unknown'; films.set(f, (films.get(f) || 0) + 1); });
   const most = Math.max(...films.values());
-  const ids = (list) => { const s = list.map((n) => n.id).sort(); return `${s[0].slice(5)}–${s.at(-1).slice(5)}`; };
+  // The roll's frames, '01–37' (frame IDs are 'YY-NNN-FF')
+  const ids = (list) => { const s = list.map((n) => n.id).sort(); return `${s[0].slice(7)}–${s.at(-1).slice(7)}`; };
   const unfiled = plan.rolls.filter((r) => !r.roll.storageLocation).map((r) => r.roll.id);
   const exported = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
   return `
@@ -40,7 +41,7 @@ function coverHtml(plan, names) {
     </div>
     <h2 class="p-h2">Roll index</h2>
     <table class="p-table">
-      <thead><tr><th>Roll</th><th>Film</th><th>Date</th><th>Location</th><th>Negative IDs</th><th>Frames</th><th>To edit</th><th>Page</th></tr></thead>
+      <thead><tr><th>Roll</th><th>Film</th><th>Date</th><th>Location</th><th>Frame IDs</th><th>Frames</th><th>To edit</th><th>Page</th></tr></thead>
       <tbody>${plan.rolls.map((r) => `<tr><td class="p-mono p-bold">${esc(r.roll.id)}</td><td>${esc(r.roll.filmStock)}</td><td>${esc(monthRange(r.negatives))}</td><td>${esc(places(r.negatives).join(', '))}</td><td class="p-mono p-small">${esc(ids(r.negatives))}</td><td>${r.negatives.length}</td><td>${countNegatives(r.negatives).toEdit}</td><td>${r.startPage}</td></tr>`).join('')}</tbody>
     </table>
     <p class="p-small p-muted p-gap-2">Lab numbers: ${esc(plan.rolls.map((r) => `${r.roll.id} ${r.roll.labNumber || '—'}`).join(' · '))}</p>

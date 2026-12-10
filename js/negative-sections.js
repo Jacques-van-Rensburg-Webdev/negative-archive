@@ -1,15 +1,11 @@
 // Building blocks for Negative detail: status pills and the key / value sections.
 
+import { el } from './dom.js';
 import { formatMonth, isEdited, isToEdit } from './archive-data.js';
 
 const CHECK_ICON = '<svg class="status-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 
-export function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+export { el }; // negative-screen and negative-attach take it from here
 
 function pill(text, kind = '') {
   const node = el('span', `status-pill${kind ? ` is-${kind}` : ''}`);

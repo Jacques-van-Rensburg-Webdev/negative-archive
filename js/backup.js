@@ -3,6 +3,7 @@
 // larger than a browser's longest string. Older .json backups (images as base64) still restore.
 
 import { OPTIONAL_STORES, STORES } from './db.js';
+import { migrateStores } from './id-migration.js';
 import { THUMB_FIELDS, imageIds } from './image-kinds.js';
 
 const APP = 'negative-archive';
@@ -56,8 +57,14 @@ export async function createBackupFile(db, { previewsOnly = false } = {}) {
   return { file, exportedAt, stores };
 }
 
-/** Reads a chosen file, new format or older .json. Rejects if it isn't a complete backup. */
+/** Reads a chosen file, new format or older .json, with older IDs moved to the current naming system. Rejects if it isn't a complete backup. */
 export async function readBackupFile(file) {
+  const backup = await readRawBackup(file);
+  if (backup?.stores) backup.stores = migrateStores(backup.stores).stores;
+  return backup;
+}
+
+async function readRawBackup(file) {
   const start = await file.slice(0, HEADER_LIMIT).text();
   if (start.startsWith(`${MAGIC}\n`)) {
     const [magic, length] = start.split('\n');

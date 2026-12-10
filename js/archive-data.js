@@ -29,7 +29,7 @@ export function countNegatives(negatives) {
   };
 }
 
-/** Frame order: frame number, then ID. */
+/** Frame order: position in the scan (FF), then ID. */
 export function sortFrames(negatives) {
   return [...negatives].sort((a, b) => ((a.frame ?? 999) - (b.frame ?? 999)) || a.id.localeCompare(b.id));
 }
@@ -51,7 +51,7 @@ export function toFrame(n) {
   if (n.exposure === 'Over') flags.push('O');
   if (n.focus === 'Soft' || n.focus === 'Out of focus') flags.push('S');
   const status = isToEdit(n) ? 'to-edit' : isEdited(n) ? 'edited' : null;
-  return { frame: n.frameLabel || String(n.frame ?? '–'), id: n.id, status, flags, image: previewId(n), draft: n.status === 'draft' };
+  return { frame: n.edge || String(n.frame ?? '–'), id: n.id, status, flags, image: previewId(n), draft: n.status === 'draft' };
 }
 
 /** 'Berlin, Germany' → 'Berlin'; distinct places in first-seen order. */

@@ -1,5 +1,5 @@
 // Hash router. Tab screens: #/feed (default), #/archive, #/shoot, #/add, #/queue.
-// Routes can have parameters ('roll/:id' matches #/roll/R003) and a query (#/roll/R003?view=list).
+// Routes can have parameters ('roll/:id' matches #/roll/26-003) and a query (#/roll/26-003?view=list).
 // Pushed screens hide the tab bar and show a back button.
 //
 // A screen is { title, pushed?, titleMono?, actions?(ctx), render(ctx) }, where
